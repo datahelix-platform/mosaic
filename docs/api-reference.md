@@ -578,7 +578,7 @@ Get an entity by ID.
 
 **PUT /entities/{entity_type}/{entity_id}**
 
-Explicit update of an existing entity. Unlike the `POST /ingest` upsert endpoint, this requires the entity to already exist and returns `404` if it does not. Supports partial update semantics — only the fields included in the request body are modified.
+Explicit update of an existing entity. Unlike the `POST /ingest` upsert endpoint, this requires the entity to already exist and returns `404` if it does not. This is a **full replacement**: the body is validated as a complete record, so every required field must be present, and any field left out of the body is cleared. For a partial update, use GraphQL's `update<Type>` mutation, which merges the patch over the stored record.
 
 *Path Parameters:*
 | Parameter | Type | Description |
