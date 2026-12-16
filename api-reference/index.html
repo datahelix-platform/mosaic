@@ -2775,7 +2775,7 @@ trust their own clock. Omit <code>entity_type</code> to poll across all entity t
 <p><em>Response:</em> Entity object with all fields</p>
 <p><em>Error Codes:</em> <code>404</code> - Entity not found</p>
 <p><strong>PUT /entities/{entity_type}/{entity_id}</strong></p>
-<p>Explicit update of an existing entity. Unlike the <code>POST /ingest</code> upsert endpoint, this requires the entity to already exist and returns <code>404</code> if it does not. Supports partial update semantics — only the fields included in the request body are modified.</p>
+<p>Explicit update of an existing entity. Unlike the <code>POST /ingest</code> upsert endpoint, this requires the entity to already exist and returns <code>404</code> if it does not. This is a <strong>full replacement</strong>: the body is validated as a complete record, so every required field must be present, and any field left out of the body is cleared. For a partial update, use GraphQL's <code>update&lt;Type&gt;</code> mutation, which merges the patch over the stored record.</p>
 <p><em>Path Parameters:</em>
 | Parameter | Type | Description |
 |-----------|------|-------------|
