@@ -272,3 +272,75 @@ def test_domain_class_named_like_infrastructure_is_exposed():
     produced_by = {f.name: f for f in sample.fields}["produced_by"]
     assert produced_by.kind is SlotKind.REFERENCE
     assert produced_by.target_class == "Process"
+
+
+_VALUE_INFO_SCHEMA = """
+id: https://example.org/mosaic/test_value_info
+name: test_value_info
+prefixes:
+  linkml: https://w3id.org/linkml/
+imports:
+  - linkml:types
+  - mosaic_core
+default_range: string
+
+classes:
+  Kit:
+    is_a: Entity
+    attributes:
+      vendor:
+        examples:
+          - value: Qiagen
+            description: Stored as the vendor's trading name.
+          - value: Promega
+          - object: {name: ignored}
+      consent:
+        range: ConsentScope
+      lot_number: {}
+
+enums:
+  ConsentScope:
+    permissible_values:
+      research:
+        description: May be used for research.
+      commercial: {}
+      withdrawn:
+        description: Consent has been withdrawn; material may not be used.
+"""
+
+
+def _value_info_fields():
+    registry = SchemaRegistry.from_yaml(_VALUE_INFO_SCHEMA)
+    return {f.name: f for f in build_type_model(registry)["Kit"].fields}
+
+
+def test_enum_value_descriptions_carried_for_described_values_only():
+    # Issue #304: the descriptions a schema author wrote for permissible
+    # values used to be dropped; only the value names survived.
+    consent = _value_info_fields()["consent"]
+    assert consent.enum_values == ("research", "commercial", "withdrawn")
+    assert consent.enum_value_descriptions == (
+        ("research", "May be used for research."),
+        ("withdrawn", "Consent has been withdrawn; material may not be used."),
+    )
+
+
+def test_slot_examples_carried_with_optional_description():
+    # Issue #304. An example with only an `object` has no value to show.
+    vendor = _value_info_fields()["vendor"]
+    assert [(e.value, e.description) for e in vendor.examples] == [
+        ("Qiagen", "Stored as the vendor's trading name."),
+        ("Promega", None),
+    ]
+
+
+def test_value_level_info_empty_when_schema_has_none():
+    fields = _value_info_fields()
+    assert fields["lot_number"].examples == ()
+    assert fields["lot_number"].enum_value_descriptions == ()
+    assert fields["vendor"].enum_value_descriptions == ()
+    assert fields["consent"].examples == ()
+    status = {f.name: f for f in build_type_model(_registry())["Sample"].fields}[
+        "status"
+    ]
+    assert status.enum_value_descriptions == ()

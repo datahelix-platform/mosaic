@@ -100,6 +100,44 @@ class TestMosaicSchemaIntrospection:
         assert fields["sex"]["enumName"] == "SexEnum"
         assert fields["sex"]["enumValues"] == ["male", "female", "unknown"]
 
+    def test_enum_value_descriptions_and_examples(self, gql):
+        # Issue #304: schema-authored value-level information.
+        body = gql(
+            "{ donor: mosaicEntityType(name: \"Donor\") { fields { name"
+            "  enumValueDescriptions { value description }"
+            "  examples { value description } } }"
+            "  sample: mosaicEntityType(name: \"Sample\") { fields { name"
+            "  enumValueDescriptions { value description }"
+            "  examples { value description } } } }"
+        )
+        donor = {f["name"]: f for f in body["data"]["donor"]["fields"]}
+        sample = {f["name"]: f for f in body["data"]["sample"]["fields"]}
+        # Only described values are listed.
+        assert donor["sex"]["enumValueDescriptions"] == [
+            {"value": "unknown", "description": "Sex was not recorded."}
+        ]
+        assert donor["sex"]["examples"] == []
+        assert sample["volume_ml"]["examples"] == [
+            {"value": "1.5", "description": "A typical aliquot, in millilitres."},
+            {"value": "0.25", "description": None},
+        ]
+        assert sample["name"]["examples"] == []
+        assert sample["name"]["enumValueDescriptions"] == []
+
+    def test_native_enum_values_carry_their_descriptions(self, gql):
+        # Plain GraphQL introspection has them too (#304).
+        body = gql(
+            '{ __type(name: "SexEnum") { enumValues { name description } } }'
+        )
+        values = {
+            v["name"]: v["description"] for v in body["data"]["__type"]["enumValues"]
+        }
+        assert values == {
+            "male": None,
+            "female": None,
+            "unknown": "Sex was not recorded.",
+        }
+
     def test_relationships_mirror_schema_references(self, gql):
         # Same shape as REST GET /schemas/Sample/references.
         body = gql(

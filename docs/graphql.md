@@ -368,6 +368,33 @@ useful for generic clients that need the LinkML classification:
 }
 ```
 
+A field also carries what the schema author wrote about its **values**:
+
+```graphql
+{
+  mosaicEntityType(name: "Donor") {
+    fields {
+      name
+      enumValueDescriptions { value description }
+      examples { value description }
+    }
+  }
+}
+```
+
+- `enumValueDescriptions` lists the permissible values that have a
+  `description` in the schema, in `enumValues` order. A value with no
+  description is left out. The same descriptions are on the generated GraphQL
+  enum's values, so `__type(name: "SexEnum") { enumValues { name description } }`
+  returns them too.
+- `examples` lists the slot's LinkML `examples` that give a `value`
+  (`description` is null when the example has none).
+
+Both come from the schema. Mosaic does not read them from stored records. The
+MCP `mosaic://schema` and `mosaic://capabilities` resources carry the same
+information as `enum_value_descriptions` (an object keyed by value) and
+`examples`.
+
 ## Errors
 
 SDK errors surface as structured GraphQL errors with a machine-readable

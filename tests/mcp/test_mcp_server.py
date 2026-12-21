@@ -53,6 +53,38 @@ class TestExtraDetection:
 
 
 @pytest.mark.anyio
+class TestValueLevelInformation:
+    """Issue #304: enum value descriptions and slot `examples` reach both
+    resources. Both are schema content; nothing is read from stored data."""
+
+    @pytest.mark.parametrize("uri", ["mosaic://schema", "mosaic://capabilities"])
+    async def test_enum_value_descriptions_and_examples(self, hippo_client, uri):
+        payload = await _read_json(create_mcp_server(hippo_client), uri)
+        donor = {f["name"]: f for f in payload["Donor"]["fields"]}
+        sample = {f["name"]: f for f in payload["Sample"]["fields"]}
+        assert donor["sex"]["enum_values"] == ["male", "female", "unknown"]
+        assert donor["sex"]["enum_value_descriptions"] == {
+            "unknown": "Sex was not recorded."
+        }
+        assert sample["volume_ml"]["examples"] == [
+            {"value": "1.5", "description": "A typical aliquot, in millilitres."},
+            {"value": "0.25", "description": None},
+        ]
+
+    @pytest.mark.parametrize("uri", ["mosaic://schema", "mosaic://capabilities"])
+    async def test_keys_present_and_empty_without_schema_content(
+        self, hippo_client, uri
+    ):
+        payload = await _read_json(create_mcp_server(hippo_client), uri)
+        for entity in payload.values():
+            for field in entity["fields"]:
+                assert isinstance(field["enum_value_descriptions"], dict)
+                assert isinstance(field["examples"], list)
+        name = {f["name"]: f for f in payload["Sample"]["fields"]}["name"]
+        assert name["enum_value_descriptions"] == {} and name["examples"] == []
+
+
+@pytest.mark.anyio
 class TestSchemaResource:
     async def test_lists_every_exposed_entity_type(self, hippo_client, registry):
         server = create_mcp_server(hippo_client)

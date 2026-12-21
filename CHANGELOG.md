@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Enum value descriptions and slot `examples` reach clients** (#304, tiers
+  1 and 2). The schema author's `description` on a permissible value, and a
+  slot's LinkML `examples`, used to be dropped: a client saw only the bare
+  value names. `SlotModel` now carries `enum_value_descriptions` and
+  `examples`. The MCP `mosaic://schema` and `mosaic://capabilities` resources
+  add `enum_value_descriptions` (`{value: description}`, described values
+  only) and `examples` (`[{value, description}]`) to every field. GraphQL's
+  `MosaicSlotInfo` adds `enumValueDescriptions` and `examples`, and the
+  generated GraphQL enums carry each value's description. All of it is
+  additive, and `enum_values` / `enumValues` are unchanged. Both are schema
+  content. No value is read from stored data (the opt-in, data-derived
+  example values of #304 tier 3 are not part of this change).
+
 ## v0.16.1 — 2026-11-23 (lifecycle mutations reject another kind's id; REST availability routes fixed, relationship stubs answer 501; supersede on Postgres)
 
 **Patch release.** Nothing in it breaks a correct client. Three behaviour

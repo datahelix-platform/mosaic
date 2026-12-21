@@ -498,7 +498,7 @@ class GraphQLTypeBuilder:
                     continue
                 py_enum = enum.Enum(slot.enum_name, members)  # type: ignore[misc]
                 enum_def = enum_defs.get(slot.enum_name)
-                self.enums[slot.enum_name] = strawberry.enum(  # type: ignore[assignment]
+                gql_enum = strawberry.enum(
                     py_enum,
                     name=slot.enum_name,
                     description=(
@@ -506,6 +506,19 @@ class GraphQLTypeBuilder:
                     )
                     or None,
                 )
+                # Permissible-value descriptions (#304) become the GraphQL
+                # enum values' descriptions, so plain introspection has them.
+                described = dict(slot.enum_value_descriptions)
+                # The definition's attribute was renamed across strawberry
+                # releases; without it the descriptions are simply not set.
+                definition = getattr(
+                    gql_enum, "__strawberry_definition__", None
+                ) or getattr(gql_enum, "_enum_definition", None)
+                for enum_value in getattr(definition, "values", ()):
+                    text = described.get(str(enum_value.value))
+                    if text:
+                        enum_value.description = text
+                self.enums[slot.enum_name] = gql_enum  # type: ignore[assignment]
 
     def _slot_spec(self, slot: SlotModel) -> SlotSpec:
         """Render one type-model slot into a :class:`SlotSpec`.

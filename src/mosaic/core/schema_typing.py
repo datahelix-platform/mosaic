@@ -102,6 +102,14 @@ class FieldRole(enum.Enum):
 
 
 @dataclass(frozen=True)
+class SlotExample:
+    """One LinkML ``examples`` entry on a slot, as the schema author wrote it."""
+
+    value: str
+    description: Optional[str] = None
+
+
+@dataclass(frozen=True)
 class SlotModel:
     """Normalized view of one induced slot on an entity class."""
 
@@ -117,6 +125,13 @@ class SlotModel:
     target_class: Optional[str] = None  # set when kind is REFERENCE/STRUCTURED
     enum_name: Optional[str] = None  # set when kind is ENUM
     enum_values: tuple[str, ...] = ()
+    #: ``(value, description)`` for each permissible value the schema
+    #: describes, in ``enum_values`` order (#304). Undescribed values are
+    #: left out, so this is empty for an enum with no descriptions.
+    enum_value_descriptions: tuple[tuple[str, str], ...] = ()
+    #: The slot's LinkML ``examples`` that carry a ``value`` (#304). Schema
+    #: content the author wrote; never read from stored data.
+    examples: tuple[SlotExample, ...] = ()
     #: ``mosaic_external_xref`` annotation present (issue #48): the slot's
     #: ``(system, value)`` pairs are reverse-lookup keys with global
     #: uniqueness among available entities. Only meaningful on
@@ -171,6 +186,26 @@ def exposed_class_names(registry: SchemaRegistry) -> list[str]:
     return sorted(names)
 
 
+def _slot_examples(slot: Any) -> tuple[SlotExample, ...]:
+    """The slot's LinkML ``examples`` that give a ``value``.
+
+    An example that gives only an ``object`` has no scalar value to show and
+    is skipped.
+    """
+    out: list[SlotExample] = []
+    for example in getattr(slot, "examples", None) or ():
+        value = getattr(example, "value", None)
+        if value is None:
+            continue
+        out.append(
+            SlotExample(
+                value=str(value),
+                description=getattr(example, "description", None) or None,
+            )
+        )
+    return tuple(out)
+
+
 def _classify_slot(slot: Any, registry: SchemaRegistry, enums: dict[str, Any]) -> SlotModel:
     rng = slot.range or "string"
     name = slot.name
@@ -180,11 +215,18 @@ def _classify_slot(slot: Any, registry: SchemaRegistry, enums: dict[str, Any]) -
     target_class: Optional[str] = None
     enum_name: Optional[str] = None
     enum_values: tuple[str, ...] = ()
+    enum_value_descriptions: tuple[tuple[str, str], ...] = ()
 
     if rng in enums:
         kind = SlotKind.ENUM
         enum_name = rng
-        enum_values = tuple(enums[rng].permissible_values.keys())
+        permissible = enums[rng].permissible_values
+        enum_values = tuple(permissible.keys())
+        enum_value_descriptions = tuple(
+            (str(value), str(pv.description))
+            for value, pv in permissible.items()
+            if getattr(pv, "description", None)
+        )
     elif rng in registry.value_type_classes():
         # Inline structured value (issue #48 / #90): the stored value is the
         # object itself (JSON), not a UUID reference to another entity.
@@ -207,6 +249,8 @@ def _classify_slot(slot: Any, registry: SchemaRegistry, enums: dict[str, Any]) -
         target_class=target_class,
         enum_name=enum_name,
         enum_values=enum_values,
+        enum_value_descriptions=enum_value_descriptions,
+        examples=_slot_examples(slot),
         is_external_xref=bool(annotation_value(slot, MOSAIC_EXTERNAL_XREF)),
         # Only the virtual side of an ``inverse`` pair is a derived reverse
         # (ADR-0011); which side that is follows ADR-0013's pair rule, not
