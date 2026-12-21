@@ -65,6 +65,10 @@ classes:
         range: datetime
       volume_ml:
         range: float
+        examples:
+          - value: "1.5"
+            description: A typical aliquot, in millilitres.
+          - value: "0.25"
       replicate_count:
         range: integer
       is_tumor:
@@ -88,7 +92,8 @@ enums:
     permissible_values:
       male: {}
       female: {}
-      unknown: {}
+      unknown:
+        description: Sex was not recorded.
 """
 
 AUTH = {"Authorization": "Bearer test-token"}

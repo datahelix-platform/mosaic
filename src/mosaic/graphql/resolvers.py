@@ -605,6 +605,27 @@ def _make_converse_query_spec_resolver(exon_endpoint: str, timeout: float):
 
 @strawberry.type(
     description=(
+        "The schema's description of one permissible value of an enum field."
+    )
+)
+class MosaicEnumValueDescription:
+    value: str
+    description: str
+
+
+@strawberry.type(
+    description=(
+        "One example value the schema author gave for a field (LinkML "
+        "`examples`). Schema content, not a value read from stored data."
+    )
+)
+class MosaicSlotExample:
+    value: str
+    description: Optional[str]
+
+
+@strawberry.type(
+    description=(
         "One slot of an entity type, as classified by the shared LinkML "
         "type model (mosaic.core.schema_typing)."
     )
@@ -626,6 +647,13 @@ class MosaicSlotInfo:
     #: ADR-0011: set when this reference is a virtual reverse edge — names
     #: the forward FK slot on ``target_entity_type`` it derives from.
     inverse_of: Optional[str] = None
+    #: #304: the permissible values the schema describes, in ``enum_values``
+    #: order; a value with no description is left out.
+    enum_value_descriptions: list[MosaicEnumValueDescription] = strawberry.field(
+        default_factory=list
+    )
+    #: #304: the slot's LinkML ``examples`` that give a value.
+    examples: list[MosaicSlotExample] = strawberry.field(default_factory=list)
 
 
 @strawberry.type(
@@ -704,6 +732,14 @@ def _entity_type_info(
                 enum_values=list(slot.enum_values),
                 is_external_xref=slot.is_external_xref,
                 inverse_of=slot.inverse_of,
+                enum_value_descriptions=[
+                    MosaicEnumValueDescription(value=value, description=text)
+                    for value, text in slot.enum_value_descriptions
+                ],
+                examples=[
+                    MosaicSlotExample(value=e.value, description=e.description)
+                    for e in slot.examples
+                ],
             )
             for slot in model.fields
         ],
